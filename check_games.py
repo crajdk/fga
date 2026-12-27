@@ -3,7 +3,7 @@ import json
 import time
 import requests
 
-WEBHOOK_URL = os.environ.get("https://discord.com/api/webhooks/1586809301727453195/aoQoBit_WpfZi6sEyi9NFmAjfMC0v7kBK19zTTX0N7u9YSt8av-f_tVQnhMIeFVY_-gN")
+WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
 DATA_FILE = "sent_games.json"
 
 API_URLS = [
