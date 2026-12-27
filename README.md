@@ -29,16 +29,9 @@
 3. 貼上先前提供的 Python 程式碼，點選右上角 **Commit changes** 儲存。
 
 ---
-
-## 4. 新增排程檔 `.github/workflows/free_games.yml`
-
-1. 回到專案首頁，再次點選 **Add file → Create new file**。
-2. 檔名輸入 `.github/workflows/free_games.yml`（輸入 `/` 時 GitHub 會自動建立資料夾）。
-3. 貼上先前提供的 YAML 設定檔，點選 **Commit changes** 儲存。
-
 ---
 
-## 5. 設定 GitHub Secret 加密網址
+## 4. 設定 GitHub Secret 加密網址
 
 1. 點選專案上方的 **Settings** → 左側 **Secrets and variables → Actions**。
 2. 點選 **New repository secret**。
@@ -48,7 +41,7 @@
 
 ---
 
-## 6. 手動觸發首次測試
+## 5. 手動觸發首次測試
 
 1. 點選專案上方的 **Actions** 分頁。
 2. 左側選擇 **Check Free Games**，再點選右側的 **Run workflow → Run workflow**。
