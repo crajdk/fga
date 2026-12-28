@@ -2,14 +2,9 @@ name: Check Free Games
 
 on:
   schedule:
-    # 每 12 小時自動執行一次（台灣時間 08:00 與 20:00）
-    - cron: '0 */12 * * *'
+    # 每小時整點自動執行一次
+    - cron: '0 * * * *'
   workflow_dispatch:
-    inputs:
-      webhook_url:
-        description: '請輸入 Discord Webhook 網址（留空則使用預設 Secret）'
-        required: false
-        type: string
 
 permissions:
   contents: write
@@ -31,13 +26,8 @@ jobs:
 
       - name: Run free games checker
         env:
-          # 優先使用執行時填入的網址，若留空（或自動排程觸發）則改用 Secret
-          DISCORD_WEBHOOK_URL: ${{ inputs.webhook_url || secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [ -n "$DISCORD_WEBHOOK_URL" ]; then
-            echo "::add-mask::$DISCORD_WEBHOOK_URL"
-          fi
-          python check_games.py
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python check_games.py
 
       - name: Commit updated sent_games.json
         run: |
@@ -45,6 +35,9 @@ jobs:
             git config --local user.email "github-actions[bot]@users.noreply.github.com"
             git config --local user.name "github-actions[bot]"
             git add sent_games.json
-            git diff --staged --quiet || git commit -m "Update sent_games.json"
-            git push
+            if ! git diff --staged --quiet; then
+              git commit -m "Update sent_games.json"
+              git pull --rebase
+              git push
+            fi
           fi
