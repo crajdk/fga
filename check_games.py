@@ -85,4 +85,10 @@ def fetch_epic_free_games():
     results = []
     resp = requests.get(EPIC_API_URL, headers=HEADERS, timeout=20)
     resp.raise_for_status()
-    elements = resp.json().get("data", {}).get("Catalog", {}).get("
+    elements = (
+        resp.json()
+        .get("data", {})
+        .get("Catalog", {})
+        .get("searchStore", {})
+        .get("elements", [])
+    )
