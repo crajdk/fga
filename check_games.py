@@ -1,87 +1,88 @@
 import os
+import re
+import html
 import json
 import time
+from datetime import datetime, timezone, timedelta
 import requests
 
-WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
+WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
 DATA_FILE = "sent_games.json"
 
-API_URLS = [
-    "https://www.gamerpower.com/api/giveaways?platform=steam&type=game",
-    "https://www.gamerpower.com/api/giveaways?platform=epic-games-store&type=game",
-]
+# 1. Epic Games 官方後端 API（繁體中文 / 台灣區）
+EPIC_API_URL = (
+    "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions"
+    "?locale=zh-Hant&country=TW&allowCountries=TW"
+)
+
+# 2. Steam 商店隱藏搜尋介面（僅限遊戲本體、特價中、免費、台灣區繁中）
+STEAM_SEARCH_URL = (
+    "https://store.steampowered.com/search/results/"
+    "?query&start=0&count=50&dynamic_data=&sort_by=_ASC"
+    "&maxprice=free&specials=1&category1=998&infinite=1&cc=tw&l=tchinese"
+)
+
+# 3. Ubisoft（透過 GamerPower API）
+UBISOFT_API_URL = "https://www.gamerpower.com/api/giveaways?platform=ubisoft&type=game"
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+}
+
+TW_TZ = timezone(timedelta(hours=8))
 
 
 def load_sent_games():
     if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, "r", encoding="utf-8") as f:
-            return set(json.load(f))
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as f:
+                return set(str(x) for x in json.load(f))
+        except Exception:
+            return set()
     return set()
 
 
 def save_sent_games(sent_ids):
     with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(sorted(list(sent_ids)), f, indent=2)
+        json.dump(sorted(list(sent_ids)), f, indent=2, ensure_ascii=False)
 
 
-def send_discord_webhook(game):
+def format_tw_time(iso_str):
+    """將 UTC ISO 時間轉成台灣時間"""
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        return dt.astimezone(TW_TZ).strftime("%Y/%m/%d %H:%M (台灣時間)")
+    except Exception:
+        return iso_str or "未標示"
+
+
+def send_discord_webhook(title, url, description, platform, worth, end_date, image_url, color, footer):
     payload = {
         "embeds": [
             {
-                "title": f"🎁 限時免費：{game.get('title')}",
-                "url": game.get("open_giveaway_url"),
-                "description": game.get("description", "點擊標題前往領取！"),
-                "color": 5763719,  # 綠色
+                "title": f"🎁 限時免費：{title}",
+                "url": url,
+                "description": description or "點擊標題前往領取！",
+                "color": color,
                 "fields": [
-                    {"name": "平台", "value": game.get("platforms", "未知"), "inline": True},
-                    {"name": "原價", "value": game.get("worth", "N/A"), "inline": True},
-                    {"name": "截止時間", "value": game.get("end_date", "未標示"), "inline": True},
+                    {"name": "平台", "value": str(platform), "inline": True},
+                    {"name": "原價", "value": str(worth), "inline": True},
+                    {"name": "截止時間", "value": str(end_date), "inline": True},
                 ],
-                "image": {"url": game.get("thumbnail", "")},
-                "footer": {"text": "資料來源：GamerPower API"},
+                "footer": {"text": footer},
             }
         ]
     }
-    resp = requests.post(WEBHOOK_URL, json=payload, timeout=10)
+    if image_url:
+        payload["embeds"][0]["image"] = {"url": image_url}
+
+    resp = requests.post(WEBHOOK_URL, json=payload, timeout=15)
     resp.raise_for_status()
 
 
-def main():
-    if not WEBHOOK_URL:
-        raise ValueError("找不到 DISCORD_WEBHOOK_URL 環境變數，請確認 GitHub Secret 設定。")
-
-    sent_ids = load_sent_games()
-    new_games_found = False
-
-    for url in API_URLS:
-        try:
-            resp = requests.get(url, timeout=15)
-            if resp.status_code != 200:
-                continue
-
-            games = resp.json()
-            if not isinstance(games, list):
-                continue
-
-            for game in games:
-                game_id = game.get("id")
-                if game_id in sent_ids:
-                    continue
-
-                send_discord_webhook(game)
-                sent_ids.add(game_id)
-                new_games_found = True
-                time.sleep(1)  # 避免觸發 Discord Webhook 速率限制
-
-        except Exception as e:
-            print(f"處理 {url} 時發生錯誤：{e}")
-
-    if new_games_found:
-        save_sent_games(sent_ids)
-        print("已推播新遊戲並更新紀錄。")
-    else:
-        print("目前沒有新的限免遊戲。")
-
-
-if __name__ == "__main__":
-    main()
+def fetch_epic_free_games():
+    """直接抓取 Epic Games 官方 API"""
+    results = []
+    resp = requests.get(EPIC_API_URL, headers=HEADERS, timeout=20)
+    resp.raise_for_status()
+    elements = resp.json().get("data", {}).get("Catalog", {}).get("
